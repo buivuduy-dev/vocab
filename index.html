@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vocab Master Pro v3.1</title>
+    <title>Vocab Master Pro v3.2</title>
     <style>
         :root {
             --bg-color: #0f172a; --card-bg: #1e293b; --primary: #3b82f6; 
@@ -28,9 +28,11 @@
 
         /* Dashboard & Buttons */
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; margin-top: 20px; }
-        .topic-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
-        .topic-title { font-size: 18px; font-weight: bold; margin-bottom: 8px; }
+        .topic-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative;}
+        .topic-title { font-size: 18px; font-weight: bold; margin-bottom: 8px; padding-right: 30px;}
         .topic-stats { color: var(--text-muted); font-size: 14px; margin-bottom: 20px; }
+        .btn-delete-topic { position: absolute; top: 15px; right: 15px; background: transparent; border: none; color: var(--danger); cursor: pointer; font-size: 18px; opacity: 0.7; transition: 0.2s;}
+        .btn-delete-topic:hover { opacity: 1; transform: scale(1.1);}
         
         .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
         .btn { padding: 10px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; color: white; text-align: center; transition: transform 0.1s; }
@@ -44,8 +46,6 @@
         .input-group { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; background: var(--card-bg); padding: 20px; border-radius: 12px; }
         input[type="text"] { width: 100%; padding: 12px; background: var(--bg-color); border: 1px solid var(--border); color: white; border-radius: 8px; outline: none; font-size: 16px;}
         input[type="text"]:focus { border-color: var(--primary); }
-        
-        /* CSV Upload Styling */
         .csv-upload { margin-top: 15px; padding-top: 15px; border-top: 1px dashed var(--border); }
         
         .word-list { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
@@ -60,12 +60,10 @@
         .task-status { font-weight: bold; color: var(--text-muted); margin-bottom: 20px; font-size: 15px; }
         .card-display { background: var(--card-bg); border: 2px solid var(--border); border-radius: 16px; padding: 40px 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); margin-bottom: 20px; }
 
-        /* Typing Mode Specific */
+        /* Typing & Quiz Specific */
         #typing-feedback { min-height: 24px; margin-top: 15px; font-weight: bold; font-size: 16px;}
         .text-success { color: var(--success); }
         .text-danger { color: var(--danger); }
-
-        /* Quiz Mode Specific */
         .quiz-options { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 20px; }
         .quiz-btn { background: var(--bg-color); border: 2px solid var(--border); color: var(--text-main); padding: 15px; border-radius: 10px; font-size: 16px; cursor: pointer; transition: all 0.2s; }
         .quiz-btn:hover { border-color: var(--primary); }
@@ -81,13 +79,14 @@
         .study-controls { display: flex; gap: 15px; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
         .study-controls.visible { opacity: 1; pointer-events: auto; }
     </style>
-    <!-- THƯ VIỆN ĐÁM MÂY ĐƯỢC CHUYỂN VÀO HEAD -->
+    
+    <!-- THƯ VIỆN KẾT NỐI ĐÁM MÂY -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 
     <nav>
-        <h1 onclick="switchView('home')">Vocab Master Pro 3.1</h1>
+        <h1 onclick="switchView('home')">Vocab Master Pro 3.2</h1>
         <button class="nav-btn" onclick="switchView('home')">Bảng điều khiển</button>
     </nav>
 
@@ -113,7 +112,7 @@
                 <button class="btn btn-study" onclick="addWordManually()" style="margin-top: 10px;">+ Thêm từ</button>
                 
                 <div class="csv-upload">
-                    <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 10px;">Hoặc tải lên hàng loạt bằng file .CSV (Định dạng: Từ,Nghĩa,Loại)</p>
+                    <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 10px;">Hoặc tải lên bằng file .CSV (Định dạng: Từ,Nghĩa,Loại)</p>
                     <input type="file" id="csv-file" accept=".csv" style="color: var(--text-muted);">
                 </div>
             </div>
@@ -122,12 +121,11 @@
             <div class="word-list" id="word-list"></div>
         </div>
 
-        <!-- 3. CHẾ ĐỘ FLASHCARD -->
+        <!-- CÁC CHẾ ĐỘ HỌC TẬP (Flashcard, Typing, Quiz) -->
         <div id="view-study" class="view">
             <div class="mode-container">
                 <div class="task-status" id="study-status">Nhiệm vụ: 0/0 từ</div>
                 <div class="progress-bar"><div class="progress-fill" id="study-progress"></div></div>
-
                 <div class="flashcard" id="flashcard" onclick="flipCard()">
                     <div class="flashcard-inner">
                         <div class="flashcard-face flashcard-front">
@@ -139,7 +137,6 @@
                         </div>
                     </div>
                 </div>
-
                 <div class="study-controls" id="study-controls">
                     <button class="btn" style="background: var(--card-bg); border: 1px solid var(--border); flex: 1;" onclick="processStudyCard(false)">Chưa thuộc</button>
                     <button class="btn btn-study" style="flex: 1;" onclick="processStudyCard(true)">Đã nhớ</button>
@@ -147,63 +144,52 @@
             </div>
         </div>
 
-        <!-- 4. CHẾ ĐỘ GÕ TỪ (TYPING REVIEW) -->
         <div id="view-typing" class="view">
             <div class="mode-container">
                 <div class="task-status" id="typing-status">Ôn tập gõ từ: 0/0</div>
                 <div class="progress-bar"><div class="progress-fill" id="typing-progress"></div></div>
-
                 <div class="card-display">
                     <p style="color: var(--text-muted); font-size: 14px; text-transform: uppercase;">Dịch sang tiếng Anh</p>
                     <h2 id="typing-meaning" style="font-size: 28px; margin: 10px 0; color: var(--purple);">...</h2>
                     <p id="typing-type" style="color: var(--text-muted); margin-bottom: 20px;">...</p>
-                    
                     <input type="text" id="typing-input" placeholder="Gõ từ tiếng Anh vào đây..." autocomplete="off" onkeypress="handleTypingEnter(event)">
                     <div id="typing-feedback"></div>
                 </div>
-
                 <button class="btn btn-typing" style="width: 100%; padding: 15px; font-size: 16px;" id="btn-check-typing" onclick="checkTyping()">Kiểm tra</button>
                 <button class="btn btn-study" style="width: 100%; padding: 15px; font-size: 16px; display: none;" id="btn-next-typing" onclick="nextTyping()">Tiếp tục</button>
             </div>
         </div>
 
-        <!-- 5. CHẾ ĐỘ TRẮC NGHIỆM (QUIZ GAME) -->
         <div id="view-quiz" class="view">
             <div class="mode-container">
                 <div class="task-status" id="quiz-status">Trắc nghiệm: 0/0</div>
                 <div class="progress-bar"><div class="progress-fill" id="quiz-progress"></div></div>
-
                 <div class="card-display" style="padding: 30px 20px;">
                     <p style="color: var(--text-muted); font-size: 14px; text-transform: uppercase;">Chọn nghĩa đúng nhất</p>
                     <h2 id="quiz-word" style="font-size: 32px; margin: 10px 0; color: var(--warning);">...</h2>
                 </div>
-
-                <div class="quiz-options" id="quiz-options">
-                    <!-- Buttons injected here -->
-                </div>
+                <div class="quiz-options" id="quiz-options"></div>
                 <button class="btn btn-study" style="width: 100%; padding: 15px; font-size: 16px; display: none; margin-top: 20px;" id="btn-next-quiz" onclick="nextQuiz()">Tiếp tục</button>
             </div>
         </div>
     </div>
 
-    <!-- SCRIPT 1: LOGIC GIAO DIỆN & TÍNH NĂNG CHÍNH -->
+    <!-- ========================================== -->
+    <!-- SCRIPT 1: LOGIC GIAO DIỆN & TÍNH NĂNG CHÍNH  -->
+    <!-- ========================================== -->
     <script>
         const DEFAULT_DATA = [
             {
                 id: 1, name: "Sinh lý học & Giải phẫu",
                 words: [
-                    { id: 101, term: "Homeostasis", meaning: "Cân bằng nội môi", type: "(n)" },
-                    { id: 102, term: "Phenotype", meaning: "Kiểu hình", type: "(n)" }
+                    { id: 101, term: "Homeostasis", meaning: "Cân bằng nội môi", type: "(n)" }
                 ]
             }
         ];
 
         let db = JSON.parse(localStorage.getItem('vocabAppDBv3')) || DEFAULT_DATA;
         let currentTopicId = null;
-        let activeQueue = [];
-        let totalItems = 0;
-        let completedItems = 0;
-        let currentItem = null;
+        let activeQueue = []; let totalItems = 0; let completedItems = 0; let currentItem = null;
 
         function saveData() { localStorage.setItem('vocabAppDBv3', JSON.stringify(db)); renderHome(); }
 
@@ -214,14 +200,17 @@
             if (viewId === 'manager') renderManager();
         }
 
-        /* --- DASHBOARD --- */
+        /* --- DASHBOARD & TẠO/XÓA CHỦ ĐỀ --- */
         function renderHome() {
             const grid = document.getElementById('topics-grid');
             grid.innerHTML = '';
             db.forEach(topic => {
                 const card = document.createElement('div');
                 card.className = 'topic-card';
+                // Truyền tên chủ đề vào hàm xóa (xử lý chuỗi an toàn)
+                const safeName = topic.name.replace(/'/g, "\\'");
                 card.innerHTML = `
+                    <button class="btn-delete-topic" onclick="deleteTopic(${topic.id}, '${safeName}')" title="Xóa chủ đề này">✖</button>
                     <div>
                         <div class="topic-title">${topic.name}</div>
                         <div class="topic-stats">Tổng số: ${topic.words.length} từ vựng</div>
@@ -244,8 +233,19 @@
             if (name && name.trim() !== "") { db.push({ id: Date.now(), name: name, words: [] }); saveData(); }
         }
 
-        /* --- MANAGER --- */
+        function deleteTopic(topicId, topicName) {
+            if(confirm(`⚠️ Nguy hiểm: Bạn có chắc chắn muốn xóa chủ đề "${topicName}" và toàn bộ từ vựng bên trong không?`)) {
+                // Xóa ở máy
+                db = db.filter(t => t.id !== topicId);
+                saveData();
+                // Kích hoạt hàm xóa trên đám mây
+                if (typeof xoaChuDeTrenCloud === 'function') xoaChuDeTrenCloud(topicName);
+            }
+        }
+
+        /* --- QUẢN LÝ TỪ VỰNG --- */
         function openManager(topicId) { currentTopicId = topicId; switchView('manager'); }
+        
         function renderManager() {
             const topic = db.find(t => t.id === currentTopicId);
             document.getElementById('manager-topic-title').innerText = topic.name;
@@ -255,116 +255,84 @@
             [...topic.words].reverse().forEach(word => {
                 const item = document.createElement('div');
                 item.className = 'word-item';
+                const safeTerm = word.term.replace(/'/g, "\\'");
                 item.innerHTML = `<div class="word-info"><strong>${word.term}</strong><span>${word.meaning}</span></div>
-                                  <button class="btn" style="background: rgba(239,68,68,0.1); color: var(--danger);" onclick="deleteWord(${word.id})">Xóa</button>`;
+                                  <button class="btn" style="background: rgba(239,68,68,0.1); color: var(--danger);" onclick="deleteWord(${word.id}, '${safeTerm}')">Xóa</button>`;
                 list.appendChild(item);
             });
         }
 
-        // TÍCH HỢP ĐỒNG BỘ: KHI THÊM TỪ THỦ CÔNG
         function addWordManually() {
             const term = document.getElementById('inp-word').value.trim();
             const meaning = document.getElementById('inp-meaning').value.trim();
             const type = document.getElementById('inp-type').value.trim();
-            
             if (!term || !meaning) return alert("Cần nhập Từ và Nghĩa!");
             
             const topic = db.find(t => t.id === currentTopicId);
             topic.words.push({ id: Date.now(), term, meaning, type });
             
-            // GỌI HÀM ĐẨY LÊN ĐÁM MÂY
-            if (typeof luuTuVungLenCloud === 'function') {
-                luuTuVungLenCloud(topic.name, term, meaning, type);
-            }
+            if (typeof luuTuVungLenCloud === 'function') luuTuVungLenCloud(topic.name, term, meaning, type);
 
-            document.getElementById('inp-word').value = ''; 
-            document.getElementById('inp-meaning').value = ''; 
-            document.getElementById('inp-type').value = '';
-            
-            saveData(); 
-            renderManager();
-        }
-
-        function deleteWord(wordId) {
-            const topic = db.find(t => t.id === currentTopicId);
-            topic.words = topic.words.filter(w => w.id !== wordId);
+            document.getElementById('inp-word').value = ''; document.getElementById('inp-meaning').value = ''; document.getElementById('inp-type').value = '';
             saveData(); renderManager();
         }
 
-        // TÍCH HỢP ĐỒNG BỘ: KHI TẢI FILE CSV
+        function deleteWord(wordId, term) {
+            const topic = db.find(t => t.id === currentTopicId);
+            topic.words = topic.words.filter(w => w.id !== wordId);
+            
+            // Xóa đồng bộ trên đám mây
+            if (typeof xoaTuVungTrenCloud === 'function') xoaTuVungTrenCloud(topic.name, term);
+            
+            saveData(); renderManager();
+        }
+
         document.addEventListener('change', function(e) {
             if(e.target && e.target.id === 'csv-file') {
                 const file = e.target.files[0];
                 if (!file) return;
-
                 const reader = new FileReader();
                 reader.onload = function(event) {
                     const lines = event.target.result.split('\n');
                     const topic = db.find(t => t.id === currentTopicId);
                     let added = 0;
-
                     lines.forEach(line => {
                         if(line.trim() === '') return;
                         const parts = line.split(',').map(i => i.trim());
                         if (parts.length >= 2) {
-                            const term = parts[0];
-                            const meaning = parts[1];
-                            const type = parts[2] || "";
-
-                            topic.words.push({
-                                id: Date.now() + Math.random(),
-                                term: term,
-                                meaning: meaning,
-                                type: type
-                            });
-                            
-                            // GỌI HÀM ĐẨY LÊN ĐÁM MÂY
-                            if (typeof luuTuVungLenCloud === 'function') {
-                                luuTuVungLenCloud(topic.name, term, meaning, type);
-                            }
-                            
+                            topic.words.push({ id: Date.now() + Math.random(), term: parts[0], meaning: parts[1], type: parts[2] || "" });
+                            if (typeof luuTuVungLenCloud === 'function') luuTuVungLenCloud(topic.name, parts[0], parts[1], parts[2] || "");
                             added++;
                         }
                     });
-                    
                     alert(`Đã nhập và đồng bộ thành công ${added} từ vựng!`);
-                    e.target.value = ''; // reset file input
-                    saveData();
-                    renderManager();
+                    e.target.value = ''; saveData(); renderManager();
                 };
                 reader.readAsText(file);
             }
         });
 
-        /* --- CƠ CHẾ DÙNG CHUNG CHƠI GAME --- */
+        /* --- LOGIC CÁC CHẾ ĐỘ CHƠI --- */
         function initMode(topicId, viewName) {
             const topic = db.find(t => t.id === topicId);
             if (topic.words.length < 4 && viewName === 'quiz') return alert("Cần ít nhất 4 từ vựng trong chủ đề để chơi Trắc nghiệm!");
             if (topic.words.length === 0) return alert("Chủ đề trống!");
-            
             activeQueue = [...topic.words].sort(() => Math.random() - 0.5);
-            totalItems = activeQueue.length;
-            completedItems = 0;
-            switchView(viewName);
+            totalItems = activeQueue.length; completedItems = 0; switchView(viewName);
         }
 
-        /* --- 1. FLASHCARD --- */
         function initStudy(id) { initMode(id, 'study'); updateStudyCard(); }
         function updateStudyCard() {
-            const card = document.getElementById('flashcard');
-            const controls = document.getElementById('study-controls');
+            const card = document.getElementById('flashcard'); const controls = document.getElementById('study-controls');
             if (activeQueue.length === 0) {
                 document.getElementById('study-word').innerHTML = `<span style="color: var(--success)">Hoàn thành!</span>`;
                 document.getElementById('study-type').innerText = ""; document.getElementById('study-meaning').innerText = "";
                 card.style.pointerEvents = 'none'; controls.classList.remove('visible');
-                document.getElementById('study-progress').style.width = '100%';
-                document.getElementById('study-status').innerText = "Đã xong!"; return;
+                document.getElementById('study-progress').style.width = '100%'; document.getElementById('study-status').innerText = "Đã xong!"; return;
             }
             currentItem = activeQueue[0];
-            document.getElementById('study-word').innerText = currentItem.term;
-            document.getElementById('study-type').innerText = currentItem.type || "";
+            document.getElementById('study-word').innerText = currentItem.term; document.getElementById('study-type').innerText = currentItem.type || "";
             document.getElementById('study-meaning').innerText = currentItem.meaning;
-            
             document.getElementById('study-status').innerText = `Nhiệm vụ: ${completedItems}/${totalItems}`;
             document.getElementById('study-progress').style.width = `${(completedItems / totalItems) * 100}%`;
             card.classList.remove('flipped'); card.style.pointerEvents = 'auto'; controls.classList.remove('visible');
@@ -372,190 +340,128 @@
         function flipCard() {
             const card = document.getElementById('flashcard');
             if (!card.classList.contains('flipped') && activeQueue.length > 0) {
-                card.classList.add('flipped');
-                setTimeout(() => document.getElementById('study-controls').classList.add('visible'), 300);
+                card.classList.add('flipped'); setTimeout(() => document.getElementById('study-controls').classList.add('visible'), 300);
             }
         }
         function processStudyCard(remembered) {
-            activeQueue.shift();
-            if (remembered) completedItems++; else activeQueue.push(currentItem);
+            activeQueue.shift(); if (remembered) completedItems++; else activeQueue.push(currentItem);
             updateStudyCard();
         }
 
-        /* --- 2. GÕ TỪ --- */
         function initTyping(id) { initMode(id, 'typing'); updateTyping(); }
         function updateTyping() {
-            const inp = document.getElementById('typing-input');
-            const feedback = document.getElementById('typing-feedback');
-            document.getElementById('btn-check-typing').style.display = 'block';
-            document.getElementById('btn-next-typing').style.display = 'none';
+            const inp = document.getElementById('typing-input'); const feedback = document.getElementById('typing-feedback');
+            document.getElementById('btn-check-typing').style.display = 'block'; document.getElementById('btn-next-typing').style.display = 'none';
             inp.value = ''; inp.disabled = false; feedback.innerHTML = ''; inp.focus();
-
             if (activeQueue.length === 0) {
-                document.getElementById('typing-meaning').innerText = "Hoàn thành ôn tập!";
-                document.getElementById('typing-type').innerText = ""; inp.style.display = 'none';
-                document.getElementById('btn-check-typing').style.display = 'none';
-                document.getElementById('typing-progress').style.width = '100%'; return;
+                document.getElementById('typing-meaning').innerText = "Hoàn thành ôn tập!"; document.getElementById('typing-type').innerText = ""; inp.style.display = 'none';
+                document.getElementById('btn-check-typing').style.display = 'none'; document.getElementById('typing-progress').style.width = '100%'; return;
             }
-            currentItem = activeQueue[0];
-            inp.style.display = 'block';
-            document.getElementById('typing-meaning').innerText = currentItem.meaning;
-            document.getElementById('typing-type').innerText = currentItem.type || "Nhập từ tiếng Anh tương ứng";
-            document.getElementById('typing-status').innerText = `Tiến độ: ${completedItems}/${totalItems}`;
-            document.getElementById('typing-progress').style.width = `${(completedItems / totalItems) * 100}%`;
+            currentItem = activeQueue[0]; inp.style.display = 'block';
+            document.getElementById('typing-meaning').innerText = currentItem.meaning; document.getElementById('typing-type').innerText = currentItem.type || "Nhập từ tiếng Anh tương ứng";
+            document.getElementById('typing-status').innerText = `Tiến độ: ${completedItems}/${totalItems}`; document.getElementById('typing-progress').style.width = `${(completedItems / totalItems) * 100}%`;
         }
         function handleTypingEnter(e) { if (e.key === 'Enter') checkTyping(); }
         function checkTyping() {
-            const inp = document.getElementById('typing-input');
-            const ans = inp.value.trim().toLowerCase();
-            const correctAns = currentItem.term.toLowerCase();
+            const inp = document.getElementById('typing-input'); const ans = inp.value.trim().toLowerCase(); const correctAns = currentItem.term.toLowerCase();
             const feedback = document.getElementById('typing-feedback');
-            
             if(!ans) return;
-            inp.disabled = true;
-            document.getElementById('btn-check-typing').style.display = 'none';
-            document.getElementById('btn-next-typing').style.display = 'block';
-
-            if (ans === correctAns) {
-                feedback.innerHTML = `<span class="text-success">✔ Chính xác!</span>`;
-                activeQueue.shift(); completedItems++;
-            } else {
-                feedback.innerHTML = `<span class="text-danger">✘ Sai rồi. Đáp án đúng: <b>${currentItem.term}</b></span>`;
-                activeQueue.shift(); activeQueue.push(currentItem); 
-            }
+            inp.disabled = true; document.getElementById('btn-check-typing').style.display = 'none'; document.getElementById('btn-next-typing').style.display = 'block';
+            if (ans === correctAns) { feedback.innerHTML = `<span class="text-success">✔ Chính xác!</span>`; activeQueue.shift(); completedItems++; } 
+            else { feedback.innerHTML = `<span class="text-danger">✘ Sai rồi. Đáp án đúng: <b>${currentItem.term}</b></span>`; activeQueue.shift(); activeQueue.push(currentItem); }
         }
         function nextTyping() { updateTyping(); }
 
-        /* --- 3. TRẮC NGHIỆM --- */
         let currentTopicWords = [];
-        function initQuiz(id) { 
-            currentTopicWords = db.find(t => t.id === id).words;
-            initMode(id, 'quiz'); updateQuiz(); 
-        }
+        function initQuiz(id) { currentTopicWords = db.find(t => t.id === id).words; initMode(id, 'quiz'); updateQuiz(); }
         function updateQuiz() {
-            const optionsContainer = document.getElementById('quiz-options');
-            optionsContainer.innerHTML = '';
-            document.getElementById('btn-next-quiz').style.display = 'none';
-
+            const optionsContainer = document.getElementById('quiz-options'); optionsContainer.innerHTML = ''; document.getElementById('btn-next-quiz').style.display = 'none';
             if (activeQueue.length === 0) {
-                document.getElementById('quiz-word').innerText = "Hoàn thành Quiz!";
-                document.getElementById('quiz-progress').style.width = '100%'; return;
+                document.getElementById('quiz-word').innerText = "Hoàn thành Quiz!"; document.getElementById('quiz-progress').style.width = '100%'; return;
             }
-
             currentItem = activeQueue[0];
-            document.getElementById('quiz-word').innerText = currentItem.term;
-            document.getElementById('quiz-status').innerText = `Câu hỏi: ${completedItems}/${totalItems}`;
+            document.getElementById('quiz-word').innerText = currentItem.term; document.getElementById('quiz-status').innerText = `Câu hỏi: ${completedItems}/${totalItems}`;
             document.getElementById('quiz-progress').style.width = `${(completedItems / totalItems) * 100}%`;
-
             let wrongAnswers = currentTopicWords.filter(w => w.id !== currentItem.id).sort(() => Math.random() - 0.5).slice(0, 3);
             let options = [currentItem, ...wrongAnswers].sort(() => Math.random() - 0.5);
-
             options.forEach(opt => {
-                const btn = document.createElement('button');
-                btn.className = 'quiz-btn';
-                btn.innerText = opt.meaning;
-                btn.onclick = () => checkQuiz(btn, opt.id === currentItem.id);
-                optionsContainer.appendChild(btn);
+                const btn = document.createElement('button'); btn.className = 'quiz-btn'; btn.innerText = opt.meaning;
+                btn.onclick = () => checkQuiz(btn, opt.id === currentItem.id); optionsContainer.appendChild(btn);
             });
         }
         function checkQuiz(btnElement, isCorrect) {
-            const buttons = document.querySelectorAll('.quiz-btn');
-            buttons.forEach(btn => btn.disabled = true); 
-            
-            if (isCorrect) {
-                btnElement.classList.add('correct');
-                activeQueue.shift(); completedItems++;
-                setTimeout(updateQuiz, 800); 
-            } else {
-                btnElement.classList.add('wrong');
-                buttons.forEach(btn => { if (btn.innerText === currentItem.meaning) btn.classList.add('correct'); });
-                activeQueue.shift(); activeQueue.push(currentItem); 
-                document.getElementById('btn-next-quiz').style.display = 'block'; 
-            }
+            const buttons = document.querySelectorAll('.quiz-btn'); buttons.forEach(btn => btn.disabled = true); 
+            if (isCorrect) { btnElement.classList.add('correct'); activeQueue.shift(); completedItems++; setTimeout(updateQuiz, 800); } 
+            else { btnElement.classList.add('wrong'); buttons.forEach(btn => { if (btn.innerText === currentItem.meaning) btn.classList.add('correct'); });
+                activeQueue.shift(); activeQueue.push(currentItem); document.getElementById('btn-next-quiz').style.display = 'block'; }
         }
         function nextQuiz() { updateQuiz(); }
 
+        // ==========================================
+        // VẼ GIAO DIỆN NGAY LẬP TỨC ĐỂ CHỐNG TRẮNG MÀN HÌNH
+        // ==========================================
+        renderHome();
     </script>
 
-    <!-- SCRIPT 2: CẤU HÌNH VÀ KẾT NỐI ĐÁM MÂY -->
+    <!-- ========================================== -->
+    <!-- SCRIPT 2: CẤU HÌNH VÀ KẾT NỐI ĐÁM MÂY      -->
+    <!-- ========================================== -->
     <script>
         const SUPABASE_URL = 'https://xqtjqkrstfouccrlfixk.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_qjVk-ITIpM3ujngE9t1pxQ_VEwNS38u';
         const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        /**
-         * 1. Hàm đẩy từ vựng mới lên đám mây
-         */
         async function luuTuVungLenCloud(topic, term, meaning, type) {
             try {
-                const { data, error } = await supabase
-                    .from('vocab_words')
-                    .insert([{ 
-                        topic: topic, 
-                        term: term, 
-                        meaning: meaning, 
-                        type: type 
-                    }]);
-                    
-                if (error) throw error;
-                console.log(`🎉 Đã đồng bộ từ vựng "${term}" lên đám mây Supabase!`);
-            } catch (err) {
-                console.error('❌ Lỗi khi đồng bộ lên đám mây:', err.message);
-            }
+                await supabase.from('vocab_words').insert([{ topic, term, meaning, type }]);
+                console.log(`🎉 Đã đồng bộ từ vựng "${term}" lên đám mây!`);
+            } catch (err) { console.error('❌ Lỗi khi đồng bộ:', err.message); }
         }
 
-        /**
-         * 2. Hàm kéo từ vựng từ đám mây về thiết bị
-         */
+        async function xoaTuVungTrenCloud(topic, term) {
+            try {
+                await supabase.from('vocab_words').delete().match({ topic: topic, term: term });
+                console.log(`🗑️ Đã xóa từ vựng "${term}" khỏi đám mây!`);
+            } catch (err) { console.error('❌ Lỗi xóa từ vựng đám mây:', err.message); }
+        }
+
+        async function xoaChuDeTrenCloud(topic) {
+            try {
+                await supabase.from('vocab_words').delete().match({ topic: topic });
+                console.log(`🗑️ Đã xóa sạch chủ đề "${topic}" khỏi đám mây!`);
+            } catch (err) { console.error('❌ Lỗi xóa chủ đề đám mây:', err.message); }
+        }
+
         async function dongBoDuLieuTuCloud() {
             try {
-                console.log('🔄 Đang kết nối tới đám mây để tải từ vựng...');
-                const { data: rows, error } = await supabase
-                    .from('vocab_words')
-                    .select('*')
-                    .order('created_at', { ascending: true });
-
+                console.log('🔄 Đang kéo dữ liệu mới nhất từ đám mây...');
+                const { data: rows, error } = await supabase.from('vocab_words').select('*').order('created_at', { ascending: true });
                 if (error) throw error;
 
                 if (!rows || rows.length === 0) {
-                    console.log('ℹ️ Chưa có từ vựng nào trên đám mây.');
-                    renderHome(); // Đám mây trống thì vẫn vẽ giao diện trống/mặc định
-                    return;
+                    console.log('ℹ️ Đám mây hiện đang trống.'); return;
                 }
 
                 const groupDict = {};
                 rows.forEach(row => {
-                    if (!groupDict[row.topic]) {
-                        groupDict[row.topic] = {
-                            id: Date.now() + Math.random(),
-                            name: row.topic,
-                            words: []
-                        };
-                    }
-                    groupDict[row.topic].words.push({
-                        id: row.id,
-                        term: row.term,
-                        meaning: row.meaning,
-                        type: row.type || '(n)'
-                    });
+                    if (!groupDict[row.topic]) { groupDict[row.topic] = { id: Date.now() + Math.random(), name: row.topic, words: [] }; }
+                    groupDict[row.topic].words.push({ id: row.id, term: row.term, meaning: row.meaning, type: row.type || '(n)' });
                 });
 
                 db = Object.values(groupDict);
                 localStorage.setItem('vocabAppDBv3', JSON.stringify(db));
+                console.log('✅ Cập nhật dữ liệu thành công!');
                 
-                console.log('✅ Đã nạp thành công bộ từ vựng từ đám mây.');
-                renderHome(); // Nạp xong thì vẽ giao diện với dữ liệu đám mây
+                // Làm mới lại giao diện với dữ liệu đám mây
+                renderHome(); 
+                if (currentTopicId) renderManager(); 
             } catch (err) {
-                console.error('❌ Không thể tải dữ liệu đám mây:', err.message);
-                console.log('⚠️ Đang sử dụng dữ liệu cục bộ (localStorage) làm phương án dự phòng.');
-                renderHome(); // Lỗi mạng thì vẫn cho dùng dữ liệu có sẵn trên máy
+                console.error('❌ Lỗi tải đám mây:', err.message);
             }
         }
 
-     renderHome(); 
-
-// 2. Kéo dữ liệu từ đám mây ngầm ở chế độ nền, có dữ liệu mới sẽ tự cập nhật đè lên
-dongBoDuLieuTuCloud();
+        // Tải dữ liệu ngầm ở chế độ nền
+        dongBoDuLieuTuCloud();
     </script>
 </body>
 </html>
