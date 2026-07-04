@@ -82,6 +82,7 @@
         .study-controls.visible { opacity: 1; pointer-events: auto; }
     </style>
 </head>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <body>
 
     <nav>
@@ -450,7 +451,87 @@
         }
         function nextQuiz() { updateQuiz(); }
 
-        renderHome();
     </script>
+    <script>
+    // ==========================================
+// CẤU HÌNH VÀ KẾT NỐI CƠ SỞ DỮ LIỆU ĐÁM MÂY
+// ==========================================
+const SUPABASE_URL = 'https://xqtjqkrstfouccrlfixk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_qjVk-ITIpM3ujngE9t1pxQ_VEwNS38u';
+const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/**
+ * 1. Hàm lưu từ vựng mới lên đám mây
+ * Gọi hàm này ngay sau khi người dùng bấm nút thêm từ thành công trên giao diện
+ */
+async function luuTuVungLenCloud(topic, term, meaning, type) {
+    try {
+        const { data, error } = await supabase
+            .from('vocab_words')
+            .insert([{ 
+                topic: topic, 
+                term: term, 
+                meaning: meaning, 
+                type: type 
+            }]);
+            
+        if (error) throw error;
+        console.log(`🎉 Đã đồng bộ từ vựng "${term}" lên đám mây Supabase!`);
+    } catch (err) {
+        console.error('❌ Lỗi khi đồng bộ lên đám mây:', err.message);
+    }
+}
+
+/**
+ * 2. Hàm đồng bộ toàn bộ từ vựng từ đám mây về thiết bị
+ * Chuyển đổi dữ liệu phẳng từ Supabase về cấu trúc cây (Topics -> Words) của ứng dụng
+ */
+async function dongBoDuLieuTuCloud() {
+    try {
+        console.log('🔄 Đang kết nối tới đám mây để tải từ vựng...');
+        const { data: rows, error } = await supabase
+            .from('vocab_words')
+            .select('*')
+            .order('created_at', { ascending: true });
+
+        if (error) throw error;
+
+        if (!rows || rows.length === 0) {
+            console.log('ℹ️ Chưa có từ vựng nào trên đám mây.');
+            return;
+        }
+
+        // Tạo một cấu trúc mảng db mới dựa trên dữ liệu tải về từ Supabase
+        const groupDict = {};
+        rows.forEach(row => {
+            if (!groupDict[row.topic]) {
+                groupDict[row.topic] = {
+                    id: Date.now() + Math.random(), // Tạo ID ngẫu nhiên cho chủ đề
+                    name: row.topic,
+                    words: []
+                };
+            }
+            groupDict[row.topic].words.push({
+                id: row.id,
+                term: row.term,
+                meaning: row.meaning,
+                type: row.type || '(n)'
+            });
+        });
+
+        // Chuyển đổi dictionary thành mảng array gán lại cho biến db của ứng dụng
+        db = Object.values(groupDict);
+        
+        // Lưu một bản backup dự phòng vào localStorage phòng khi mất mạng
+        localStorage.setItem('vocabAppDBv3', JSON.stringify(db));
+        
+        console.log('✅ Đã nạp thành công bộ từ vựng từ đám mây. Đang tải giao diện...');
+        renderHome(); // Vẽ lại màn hình chính sau khi có dữ liệu mới
+    } catch (err) {
+        console.error('❌ Không thể tải dữ liệu đám mây:', err.message);
+        console.log('⚠️ Đang sử dụng dữ liệu cục bộ (localStorage) làm phương án dự phòng.');
+    }
+}
+        </script>
 </body>
 </html>
