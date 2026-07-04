@@ -81,8 +81,9 @@
         .study-controls { display: flex; gap: 15px; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
         .study-controls.visible { opacity: 1; pointer-events: auto; }
     </style>
-</head>
+    <!-- THƯ VIỆN ĐÁM MÂY ĐƯỢC CHUYỂN VÀO HEAD -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
 <body>
 
     <nav>
@@ -111,7 +112,6 @@
                 <input type="text" id="inp-type" placeholder="Loại từ & Phiên âm (Tùy chọn)">
                 <button class="btn btn-study" onclick="addWordManually()" style="margin-top: 10px;">+ Thêm từ</button>
                 
-                <!-- PHẦN TẢI FILE CSV ĐƯỢC KHÔI PHỤC -->
                 <div class="csv-upload">
                     <p style="font-size: 14px; color: var(--text-muted); margin-bottom: 10px;">Hoặc tải lên hàng loạt bằng file .CSV (Định dạng: Từ,Nghĩa,Loại)</p>
                     <input type="file" id="csv-file" accept=".csv" style="color: var(--text-muted);">
@@ -186,16 +186,14 @@
         </div>
     </div>
 
+    <!-- SCRIPT 1: LOGIC GIAO DIỆN & TÍNH NĂNG CHÍNH -->
     <script>
         const DEFAULT_DATA = [
             {
                 id: 1, name: "Sinh lý học & Giải phẫu",
                 words: [
                     { id: 101, term: "Homeostasis", meaning: "Cân bằng nội môi", type: "(n)" },
-                    { id: 102, term: "Phenotype", meaning: "Kiểu hình", type: "(n)" },
-                    { id: 103, term: "Myocardium", meaning: "Cơ tim", type: "(n)" },
-                    { id: 104, term: "Metabolism", meaning: "Sự trao đổi chất", type: "(n)" },
-                    { id: 105, term: "Pathogen", meaning: "Mầm bệnh", type: "(n)" }
+                    { id: 102, term: "Phenotype", meaning: "Kiểu hình", type: "(n)" }
                 ]
             }
         ];
@@ -262,22 +260,38 @@
                 list.appendChild(item);
             });
         }
+
+        // TÍCH HỢP ĐỒNG BỘ: KHI THÊM TỪ THỦ CÔNG
         function addWordManually() {
             const term = document.getElementById('inp-word').value.trim();
             const meaning = document.getElementById('inp-meaning').value.trim();
             const type = document.getElementById('inp-type').value.trim();
+            
             if (!term || !meaning) return alert("Cần nhập Từ và Nghĩa!");
-            db.find(t => t.id === currentTopicId).words.push({ id: Date.now(), term, meaning, type });
-            document.getElementById('inp-word').value = ''; document.getElementById('inp-meaning').value = ''; document.getElementById('inp-type').value = '';
-            saveData(); renderManager();
+            
+            const topic = db.find(t => t.id === currentTopicId);
+            topic.words.push({ id: Date.now(), term, meaning, type });
+            
+            // GỌI HÀM ĐẨY LÊN ĐÁM MÂY
+            if (typeof luuTuVungLenCloud === 'function') {
+                luuTuVungLenCloud(topic.name, term, meaning, type);
+            }
+
+            document.getElementById('inp-word').value = ''; 
+            document.getElementById('inp-meaning').value = ''; 
+            document.getElementById('inp-type').value = '';
+            
+            saveData(); 
+            renderManager();
         }
+
         function deleteWord(wordId) {
             const topic = db.find(t => t.id === currentTopicId);
             topic.words = topic.words.filter(w => w.id !== wordId);
             saveData(); renderManager();
         }
 
-        /* KHÔI PHỤC SỰ KIỆN TẢI FILE CSV */
+        // TÍCH HỢP ĐỒNG BỘ: KHI TẢI FILE CSV
         document.addEventListener('change', function(e) {
             if(e.target && e.target.id === 'csv-file') {
                 const file = e.target.files[0];
@@ -293,17 +307,27 @@
                         if(line.trim() === '') return;
                         const parts = line.split(',').map(i => i.trim());
                         if (parts.length >= 2) {
+                            const term = parts[0];
+                            const meaning = parts[1];
+                            const type = parts[2] || "";
+
                             topic.words.push({
                                 id: Date.now() + Math.random(),
-                                term: parts[0],
-                                meaning: parts[1],
-                                type: parts[2] || ""
+                                term: term,
+                                meaning: meaning,
+                                type: type
                             });
+                            
+                            // GỌI HÀM ĐẨY LÊN ĐÁM MÂY
+                            if (typeof luuTuVungLenCloud === 'function') {
+                                luuTuVungLenCloud(topic.name, term, meaning, type);
+                            }
+                            
                             added++;
                         }
                     });
                     
-                    alert(`Đã nhập thành công ${added} từ vựng!`);
+                    alert(`Đã nhập và đồng bộ thành công ${added} từ vựng!`);
                     e.target.value = ''; // reset file input
                     saveData();
                     renderManager();
@@ -312,7 +336,7 @@
             }
         });
 
-        /* --- CƠ CHẾ DÙNG CHUNG --- */
+        /* --- CƠ CHẾ DÙNG CHUNG CHƠI GAME --- */
         function initMode(topicId, viewName) {
             const topic = db.find(t => t.id === topicId);
             if (topic.words.length < 4 && viewName === 'quiz') return alert("Cần ít nhất 4 từ vựng trong chủ đề để chơi Trắc nghiệm!");
@@ -358,7 +382,7 @@
             updateStudyCard();
         }
 
-        /* --- 2. GÕ TỪ (TYPING REVIEW) --- */
+        /* --- 2. GÕ TỪ --- */
         function initTyping(id) { initMode(id, 'typing'); updateTyping(); }
         function updateTyping() {
             const inp = document.getElementById('typing-input');
@@ -402,7 +426,7 @@
         }
         function nextTyping() { updateTyping(); }
 
-        /* --- 3. TRẮC NGHIỆM (QUIZ GAME) --- */
+        /* --- 3. TRẮC NGHIỆM --- */
         let currentTopicWords = [];
         function initQuiz(id) { 
             currentTopicWords = db.find(t => t.id === id).words;
@@ -452,86 +476,84 @@
         function nextQuiz() { updateQuiz(); }
 
     </script>
+
+    <!-- SCRIPT 2: CẤU HÌNH VÀ KẾT NỐI ĐÁM MÂY -->
     <script>
-    // ==========================================
-// CẤU HÌNH VÀ KẾT NỐI CƠ SỞ DỮ LIỆU ĐÁM MÂY
-// ==========================================
-const SUPABASE_URL = 'https://xqtjqkrstfouccrlfixk.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_qjVk-ITIpM3ujngE9t1pxQ_VEwNS38u';
-const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const SUPABASE_URL = 'https://xqtjqkrstfouccrlfixk.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_qjVk-ITIpM3ujngE9t1pxQ_VEwNS38u';
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-/**
- * 1. Hàm lưu từ vựng mới lên đám mây
- * Gọi hàm này ngay sau khi người dùng bấm nút thêm từ thành công trên giao diện
- */
-async function luuTuVungLenCloud(topic, term, meaning, type) {
-    try {
-        const { data, error } = await supabase
-            .from('vocab_words')
-            .insert([{ 
-                topic: topic, 
-                term: term, 
-                meaning: meaning, 
-                type: type 
-            }]);
-            
-        if (error) throw error;
-        console.log(`🎉 Đã đồng bộ từ vựng "${term}" lên đám mây Supabase!`);
-    } catch (err) {
-        console.error('❌ Lỗi khi đồng bộ lên đám mây:', err.message);
-    }
-}
-
-/**
- * 2. Hàm đồng bộ toàn bộ từ vựng từ đám mây về thiết bị
- * Chuyển đổi dữ liệu phẳng từ Supabase về cấu trúc cây (Topics -> Words) của ứng dụng
- */
-async function dongBoDuLieuTuCloud() {
-    try {
-        console.log('🔄 Đang kết nối tới đám mây để tải từ vựng...');
-        const { data: rows, error } = await supabase
-            .from('vocab_words')
-            .select('*')
-            .order('created_at', { ascending: true });
-
-        if (error) throw error;
-
-        if (!rows || rows.length === 0) {
-            console.log('ℹ️ Chưa có từ vựng nào trên đám mây.');
-            return;
+        /**
+         * 1. Hàm đẩy từ vựng mới lên đám mây
+         */
+        async function luuTuVungLenCloud(topic, term, meaning, type) {
+            try {
+                const { data, error } = await supabase
+                    .from('vocab_words')
+                    .insert([{ 
+                        topic: topic, 
+                        term: term, 
+                        meaning: meaning, 
+                        type: type 
+                    }]);
+                    
+                if (error) throw error;
+                console.log(`🎉 Đã đồng bộ từ vựng "${term}" lên đám mây Supabase!`);
+            } catch (err) {
+                console.error('❌ Lỗi khi đồng bộ lên đám mây:', err.message);
+            }
         }
 
-        // Tạo một cấu trúc mảng db mới dựa trên dữ liệu tải về từ Supabase
-        const groupDict = {};
-        rows.forEach(row => {
-            if (!groupDict[row.topic]) {
-                groupDict[row.topic] = {
-                    id: Date.now() + Math.random(), // Tạo ID ngẫu nhiên cho chủ đề
-                    name: row.topic,
-                    words: []
-                };
-            }
-            groupDict[row.topic].words.push({
-                id: row.id,
-                term: row.term,
-                meaning: row.meaning,
-                type: row.type || '(n)'
-            });
-        });
+        /**
+         * 2. Hàm kéo từ vựng từ đám mây về thiết bị
+         */
+        async function dongBoDuLieuTuCloud() {
+            try {
+                console.log('🔄 Đang kết nối tới đám mây để tải từ vựng...');
+                const { data: rows, error } = await supabase
+                    .from('vocab_words')
+                    .select('*')
+                    .order('created_at', { ascending: true });
 
-        // Chuyển đổi dictionary thành mảng array gán lại cho biến db của ứng dụng
-        db = Object.values(groupDict);
-        
-        // Lưu một bản backup dự phòng vào localStorage phòng khi mất mạng
-        localStorage.setItem('vocabAppDBv3', JSON.stringify(db));
-        
-        console.log('✅ Đã nạp thành công bộ từ vựng từ đám mây. Đang tải giao diện...');
-        renderHome(); // Vẽ lại màn hình chính sau khi có dữ liệu mới
-    } catch (err) {
-        console.error('❌ Không thể tải dữ liệu đám mây:', err.message);
-        console.log('⚠️ Đang sử dụng dữ liệu cục bộ (localStorage) làm phương án dự phòng.');
-    }
-}
-        </script>
+                if (error) throw error;
+
+                if (!rows || rows.length === 0) {
+                    console.log('ℹ️ Chưa có từ vựng nào trên đám mây.');
+                    renderHome(); // Đám mây trống thì vẫn vẽ giao diện trống/mặc định
+                    return;
+                }
+
+                const groupDict = {};
+                rows.forEach(row => {
+                    if (!groupDict[row.topic]) {
+                        groupDict[row.topic] = {
+                            id: Date.now() + Math.random(),
+                            name: row.topic,
+                            words: []
+                        };
+                    }
+                    groupDict[row.topic].words.push({
+                        id: row.id,
+                        term: row.term,
+                        meaning: row.meaning,
+                        type: row.type || '(n)'
+                    });
+                });
+
+                db = Object.values(groupDict);
+                localStorage.setItem('vocabAppDBv3', JSON.stringify(db));
+                
+                console.log('✅ Đã nạp thành công bộ từ vựng từ đám mây.');
+                renderHome(); // Nạp xong thì vẽ giao diện với dữ liệu đám mây
+            } catch (err) {
+                console.error('❌ Không thể tải dữ liệu đám mây:', err.message);
+                console.log('⚠️ Đang sử dụng dữ liệu cục bộ (localStorage) làm phương án dự phòng.');
+                renderHome(); // Lỗi mạng thì vẫn cho dùng dữ liệu có sẵn trên máy
+            }
+        }
+
+        // TỰ ĐỘNG ĐỒNG BỘ NGAY KHI MỞ TRANG WEB
+        dongBoDuLieuTuCloud();
+    </script>
 </body>
 </html>
